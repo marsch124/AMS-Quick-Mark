@@ -13,6 +13,7 @@ enum AppSettings {
 
     /// ~/Pictures/Quick Mark/
     static var folder: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/Quick Mark", isDirectory: true)
+        // Real home (not the sandbox container), so the Pictures permission applies
+        URL(fileURLWithPath: String(cString: getpwuid(getuid()).pointee.pw_dir)).appendingPathComponent("Pictures/Quick Mark", isDirectory: true)
     }
 }
