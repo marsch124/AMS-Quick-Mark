@@ -1,0 +1,46 @@
+name: AMSQuickMark
+options:
+  bundleIdPrefix: com.schabbauer
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+packages:
+  QuickMarkCore:
+    path: Core
+targets:
+  AMSQuickMark:
+    type: application
+    platform: macOS
+    sources:
+      - App/Sources
+      - path: App/Resources
+        optional: true
+    info:
+      path: App/Config/Info.plist
+      properties:
+        CFBundleDisplayName: AMS Quick Mark
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+    settings:
+      base:
+        PRODUCT_NAME: AMS Quick Mark
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSQuickMark
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: Apple Development
+        DEVELOPMENT_TEAM: D24ENP83QQ
+        ENABLE_HARDENED_RUNTIME: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - package: QuickMarkCore
+schemes:
+  AMS Quick Mark:
+    build:
+      targets:
+        AMSQuickMark: all
+    run:
+      config: Release
