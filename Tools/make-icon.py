@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the AMS Quick Mark app icon: flat calm blue square, white hand-drawn arrow pointing into a box
+"""Draws the AMS Quick Mark app icon: flat calm light-green square, white hand-drawn arrow pointing into a box
 (the two marks of the app). 24-point grid, one stroke weight, round line ends, no fill. 1024 x 1024 RGB, opaque (no alpha).
 Writes Docs/icon-1024.png and every size of the asset catalog App/Resources/Assets.xcassets/AppIcon.appiconset."""
 import math, os, json, random
@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SS = 4
 S = 1024 * SS
-BLUE = (round(0.20 * 255), round(0.42 * 255), round(0.86 * 255))
+BLUE = (round(0.50 * 255), round(0.78 * 255), round(0.32 * 255))   # light green, the app's colour since 0.2
 WHITE = (255, 255, 255)
 
 def render(stroke):

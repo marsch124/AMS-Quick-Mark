@@ -2,8 +2,25 @@ import SwiftUI
 import AppKit
 import QuickMarkCore
 
+/// A see-through view over the menu bar icon that takes pictures dropped on it.
+final class DropButtonView: NSView {
+    var onDrop: (URL) -> Void = { _ in }
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        registerForDraggedTypes([.fileURL])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }   // clicks still reach the button below
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let url = (sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingContentsConformToTypes: ["public.image"]]) as? [URL])?.first else { return false }
+        onDrop(url)
+        return true
+    }
+}
+
 @main
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     static func main() {
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -13,20 +30,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private var statusItem: NSStatusItem?
-    private var hotKey: HotKey?
-    private let capture = CaptureController()
-    private var editor: EditorController?
+    private var hotKeys: HotKeyCenter?
+    let capture = CaptureController()
+    private let textCapture = TextCaptureController()
+    var editor: EditorController?
     private var settingsWindow: NSWindow?
+    private var demo: DemoRunner?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppSettings.register()
         installMainMenu()
         installStatusItem()
-        hotKey = HotKey { [weak self] in self?.startCapture() }
+        hotKeys = HotKeyCenter { [weak self] in self?.run($0) }
         capture.onCaptured = { [weak self] image, rect in self?.edit(image, rect) }
-        if let i = CommandLine.arguments.firstIndex(of: "--demo"), i + 1 < CommandLine.arguments.count {
-            let out = URL(fileURLWithPath: CommandLine.arguments[i + 1])
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.runDemo(into: out) }
+        capture.onTextCaptured = { [weak self] image, rect in self?.textCapture.show(image: image, near: rect, language: AppSettings.language) }
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--demo"), i + 1 < args.count {
+            let out = URL(fileURLWithPath: args[i + 1])
+            demo = DemoRunner(app: self, folder: out)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.demo?.run() }
+        } else if let i = args.firstIndex(of: "--guide"), i + 1 < args.count {
+            let out = URL(fileURLWithPath: args[i + 1])
+            demo = DemoRunner(app: self, folder: out)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.demo?.makeGuidePictures() }
         }
     }
 
@@ -40,18 +66,80 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "AMS Quick Mark")
+        if let button = item.button {
+            let drop = DropButtonView(frame: button.bounds)
+            drop.autoresizingMask = [.width, .height]
+            drop.onDrop = { [weak self] url in self?.openPicture(url) }
+            button.addSubview(drop)
+        }
         let menu = NSMenu()
-        let cap = NSMenuItem(title: "Capture", action: #selector(captureFromMenu), keyEquivalent: "q")
-        cap.keyEquivalentModifierMask = [.control, .option]
-        cap.image = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: nil)
-        menu.addItem(cap)
-        menu.addItem(.separator())
-        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
-        menu.addItem(settings)
-        menu.addItem(NSMenuItem(title: "Quit AMS Quick Mark", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-        menu.items.forEach { if $0.action != #selector(NSApplication.terminate(_:)) { $0.target = self } }
+        menu.delegate = self
         item.menu = menu
         statusItem = item
+        rebuildMenu(menu)
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) { rebuildMenu(menu) }
+
+    private func addAction(_ menu: NSMenu, _ a: CaptureAction, symbol: String) {
+        let item = NSMenuItem(title: a.title, action: #selector(menuAction(_:)), keyEquivalent: "")
+        item.representedObject = a.rawValue
+        item.target = self
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        let c = AppSettings.combo(a)
+        let name = KeyWords.keyName(c.keyCode).lowercased()
+        if name.count == 1 {
+            item.keyEquivalent = name
+            var m: NSEvent.ModifierFlags = []
+            if c.modifiers & KeyCombo.control != 0 { m.insert(.control) }
+            if c.modifiers & KeyCombo.option != 0 { m.insert(.option) }
+            if c.modifiers & KeyCombo.command != 0 { m.insert(.command) }
+            if c.modifiers & KeyCombo.shift != 0 { m.insert(.shift) }
+            item.keyEquivalentModifierMask = m
+        }
+        menu.addItem(item)
+    }
+
+    private func rebuildMenu(_ menu: NSMenu) {
+        menu.removeAllItems()
+        addAction(menu, .area, symbol: "camera.viewfinder")
+        addAction(menu, .window, symbol: "macwindow")
+        addAction(menu, .fullScreen, symbol: "rectangle.dashed")
+        addAction(menu, .text, symbol: "text.viewfinder")
+        addAction(menu, .repeatArea, symbol: "arrow.counterclockwise")
+        menu.addItem(.separator())
+        let open = NSMenuItem(title: "Open picture…", action: #selector(openPictureFromMenu), keyEquivalent: "o")
+        open.target = self
+        open.image = NSImage(systemSymbolName: "photo", accessibilityDescription: nil)
+        menu.addItem(open)
+        let recents = Recents.list()
+        let recentItem = NSMenuItem(title: "Recent pictures", action: nil, keyEquivalent: "")
+        recentItem.image = NSImage(systemSymbolName: "clock", accessibilityDescription: nil)
+        let sub = NSMenu()
+        if recents.isEmpty {
+            let none = NSMenuItem(title: "No pictures yet", action: nil, keyEquivalent: "")
+            none.isEnabled = false
+            sub.addItem(none)
+        }
+        let df = DateFormatter(); df.dateFormat = "d MMM HH:mm"
+        for r in recents {
+            let mi = NSMenuItem(title: df.string(from: r.date), action: #selector(openRecent(_:)), keyEquivalent: "")
+            mi.representedObject = r.url
+            mi.target = self
+            if let img = NSImage(contentsOf: r.url) {
+                let k = 28 / max(img.size.width, img.size.height)
+                img.size = NSSize(width: img.size.width * k, height: img.size.height * k)
+                mi.image = img
+            }
+            sub.addItem(mi)
+        }
+        recentItem.submenu = sub
+        menu.addItem(recentItem)
+        menu.addItem(.separator())
+        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
+        menu.addItem(NSMenuItem(title: "Quit AMS Quick Mark", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     /// An accessory app shows no menu bar, but the Edit keys (⌘C, ⌘V, ⌘Z …) need these items to work.
@@ -66,6 +154,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         main.addItem(editItem)
         let edit = NSMenu(title: "Edit")
         edit.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
+        let redo = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(redo)
         edit.addItem(.separator())
         edit.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
         edit.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
@@ -75,88 +166,85 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = main
     }
 
-    @objc private func captureFromMenu() {
+    @objc private func menuAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let a = CaptureAction(rawValue: raw) else { return }
         // Let the menu close first so it is not in the picture.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.startCapture() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.run(a) }
     }
     @objc private func openSettingsFromMenu() { openSettings() }
+    @objc private func openRecent(_ sender: NSMenuItem) { if let url = sender.representedObject as? URL { openPicture(url) } }
+
+    @objc private func openPictureFromMenu() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            NSApp.activate(ignoringOtherApps: true)
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = [.image]
+            panel.allowsMultipleSelection = false
+            panel.title = "Open a picture to mark"
+            if panel.runModal() == .OK, let url = panel.url { self.openPicture(url) }
+        }
+    }
 
     // MARK: Capture and edit
 
-    func startCapture() {
-        guard editor == nil else { editor?.window.makeKeyAndOrderFront(nil); return }
-        capture.begin()
+    func run(_ a: CaptureAction) {
+        if !readyForNewPicture() { return }
+        switch a {
+        case .area: capture.begin(.area)
+        case .window: capture.begin(.window)
+        case .fullScreen: capture.captureFullScreen()
+        case .text: capture.begin(.text)
+        case .repeatArea: capture.repeatLast()
+        }
     }
 
-    private func edit(_ image: CGImage, _ rect: NSRect) {
+    /// A finished (or untouched) editor makes room for the next picture; one with marks not yet copied is brought to the front instead.
+    private func readyForNewPicture() -> Bool {
+        guard let e = editor else { return true }
+        if e.state.finished || e.state.marks.isEmpty { e.cancel(); return true }
+        e.window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        return false
+    }
+
+    func edit(_ image: CGImage, _ rect: NSRect) {
         let e = EditorController(image: image, screenRect: rect)
-        e.onClose = { [weak self] in self?.editor = nil }
+        e.onClose = { [weak self, weak e] in if self?.editor === e { self?.editor = nil } }
         editor = e
         e.show()
     }
 
-    func openSettings() {
+    /// Opens a picture from the disk: shown at its natural size (Retina pictures at half the pixels), or smaller to fit the screen.
+    func openPicture(_ url: URL) {
+        guard readyForNewPicture() else { return }
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+            NSApp.activate(ignoringOtherApps: true)
+            let a = NSAlert()
+            a.messageText = "That file is not a picture Quick Mark can open"
+            a.runModal()
+            return
+        }
+        let screen = NSScreen.main ?? NSScreen.screens[0]
+        let k = screen.backingScaleFactor
+        var w = CGFloat(image.width) / k, h = CGFloat(image.height) / k
+        let vis = screen.visibleFrame
+        let fit = min(1, (vis.width * 0.9) / w, (vis.height * 0.8) / h)
+        w *= fit; h *= fit
+        let rect = NSRect(x: vis.midX - w / 2, y: vis.midY - h / 2 + 30, width: w, height: h)
+        edit(image, rect)
+    }
+
+    func openSettings(page: Int = 0) {
         if settingsWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 560),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 600),
                              styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             w.title = "AMS Quick Mark"
             w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: SettingsView(close: { [weak self] in self?.settingsWindow?.close() }))
+            w.contentView = NSHostingView(rootView: SettingsView(close: { [weak self] in self?.settingsWindow?.close() }, page: page))
             w.center()
             settingsWindow = w
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
-    }
-
-    // MARK: Demo hook (no key presses needed): `AMS Quick Mark --demo <folder>`
-
-    /// Runs the whole path once: capture of a fixed area, the editor, an arrow, a box and a text, Done.
-    /// Writes demo.log, demo.png (the flattened picture) and editor.png (the editor as drawn) into the folder, then quits.
-    private func runDemo(into folder: URL) {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var log = ["permission: \(ScreenAccess.allowed)"]
-        let screen = NSScreen.main ?? NSScreen.screens[0]
-        let rect = NSRect(x: screen.frame.minX + 200, y: screen.frame.maxY - 640, width: 520, height: 320)
-        CaptureController.grab(rect) { image in
-            guard let image else { log.append("capture: failed"); self.finishDemo(log, folder); return }
-            self.demoEdit(image, rect, folder, log)
-        }
-    }
-
-    private func demoEdit(_ image: CGImage, _ rect: NSRect, _ folder: URL, _ start: [String]) {
-        var log = start
-        log.append("captured: \(image.width)x\(image.height) px for \(Int(rect.width))x\(Int(rect.height)) pt")
-        let e = EditorController(image: image, screenRect: rect)
-        e.saveFolderOverride = folder.appendingPathComponent("saved")
-        e.onClose = { [weak self] in self?.editor = nil }
-        editor = e
-        e.show()
-        e.canvas.addMark(Mark(kind: .arrow(CGPoint(x: 60, y: 250), CGPoint(x: 220, y: 130)), colour: MarkColour.red.ns))
-        e.canvas.addMark(Mark(kind: .box(CGRect(x: 240, y: 60, width: 200, height: 110)), colour: MarkColour.yellow.ns))
-        e.canvas.addMark(Mark(kind: .text(CGPoint(x: 250, y: 190), "Look here\nsecond line"), colour: MarkColour.blue.ns))
-        e.state.select(.box)   // as pressing B
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            if let rep = e.canvas.bitmapImageRepForCachingDisplay(in: e.canvas.bounds) {
-                e.canvas.cacheDisplay(in: e.canvas.bounds, to: rep)
-                try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("editor.png"))
-            }
-            if let v = e.toolbar.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
-                v.cacheDisplay(in: v.bounds, to: rep)
-                try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("toolbar.png"))
-            }
-            NSPasteboard.general.clearContents()
-            e.state.onDone()   // as pressing Return
-            let img = NSImage(pasteboard: NSPasteboard.general)
-            log.append("clipboard image: \(img.map { "\(Int($0.size.width))x\(Int($0.size.height)) pt" } ?? "none")")
-            log.append("saved: \(e.result?.savedTo?.path ?? "no")")
-            if let url = e.result?.savedTo { try? FileManager.default.copyItem(at: url, to: folder.appendingPathComponent("demo.png")) }
-            self.finishDemo(log, folder)
-        }
-    }
-
-    private func finishDemo(_ log: [String], _ folder: URL) {
-        try? log.joined(separator: "\n").write(to: folder.appendingPathComponent("demo.log"), atomically: true, encoding: .utf8)
-        NSApp.terminate(nil)
     }
 }

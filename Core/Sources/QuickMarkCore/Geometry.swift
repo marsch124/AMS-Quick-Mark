@@ -36,3 +36,53 @@ public enum Geometry {
         abs(to.x - from.x) >= minimumDrag || abs(to.y - from.y) >= minimumDrag
     }
 }
+
+// MARK: - 0.2: lines, caps, distances
+
+/// How the end of a line is closed.
+public enum LineCap: String, CaseIterable {
+    case none, dot, bar
+}
+
+public extension Geometry {
+    /// The end cap of a line at `end` (the line comes from `other`).
+    /// `.dot`: a circle centred on the end, radius = 1.5 × the stroke width.
+    /// `.bar`: a short stroke across the line at the end, 4 × the stroke width long, square to the line.
+    /// `.none`: nothing.
+    enum CapShape: Equatable {
+        case none
+        case dot(centre: MarkPoint, radius: Double)
+        case bar(MarkPoint, MarkPoint)
+    }
+
+    static func capShape(_ cap: LineCap, end: MarkPoint, other: MarkPoint, strokeWidth: Double) -> CapShape {
+        switch cap {
+        case .none: return .none
+        case .dot: return .dot(centre: end, radius: strokeWidth * 1.5)
+        case .bar:
+            let dx = end.x - other.x, dy = end.y - other.y
+            let len = (dx * dx + dy * dy).squareRoot()
+            guard len > 0 else { return .none }
+            let half = strokeWidth * 2
+            let nx = -dy / len * half, ny = dx / len * half
+            return .bar(MarkPoint(end.x + nx, end.y + ny), MarkPoint(end.x - nx, end.y - ny))
+        }
+    }
+
+    /// The shortest distance from a point to a line segment (used to click a line or arrow).
+    static func distance(from p: MarkPoint, toSegment a: MarkPoint, _ b: MarkPoint) -> Double {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let l2 = dx * dx + dy * dy
+        guard l2 > 0 else { return ((p.x - a.x) * (p.x - a.x) + (p.y - a.y) * (p.y - a.y)).squareRoot() }
+        let t = max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2))
+        let px = a.x + t * dx, py = a.y + t * dy
+        return ((p.x - px) * (p.x - px) + (p.y - py) * (p.y - py)).squareRoot()
+    }
+
+    /// A point turned by `angle` radians round `centre`.
+    static func rotate(_ p: MarkPoint, around c: MarkPoint, by angle: Double) -> MarkPoint {
+        let s = sin(angle), co = cos(angle)
+        let dx = p.x - c.x, dy = p.y - c.y
+        return MarkPoint(c.x + dx * co - dy * s, c.y + dx * s + dy * co)
+    }
+}

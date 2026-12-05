@@ -6,8 +6,8 @@ import AppKit
 // Pictures go in App/Resources/Guide/ as "<name>-day.png" and "<name>-night.png"; until they exist a placeholder shows.
 
 enum Guide {
-    static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1" }
-    static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1" }
+    static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2" }
+    static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2" }
 }
 
 struct GuidePart: Identifiable {
@@ -16,11 +16,12 @@ struct GuidePart: Identifiable {
     let symbol: String
     let colour: Color
     let picture: String
+    /// Three lines, one sentence each. Number n matches the numbered circle n on the picture.
     let lines: [String]
 }
 
 struct GuideSign: Identifiable {
-    enum Sample { case symbol(String, Color), dot(Color), ring(Color) }
+    enum Sample { case symbol(String, Color), dot(Color), ring(Color), square(Color), frame(Color) }
     let id = UUID()
     let sample: Sample
     let meaning: String
@@ -35,37 +36,103 @@ struct Release: Identifiable {
 
 enum GuideData {
     static let parts: [GuidePart] = [
-        GuidePart(title: "Mark an area", symbol: "viewfinder", colour: Palette.general, picture: "guide-capture", lines: [
-            "Press ⌃ ⌥ Q anywhere, or choose Capture in the menu bar.",
-            "The screen dims; drag a rectangle over what you want.",
-            "Esc cancels; the Mac must allow Screen Recording once.",
+        GuidePart(title: "Capture an area", symbol: "viewfinder", colour: Palette.app, picture: "guide-capture", lines: [
+            "Press ⌃ ⌥ Q: the screen dims.",
+            "Drag over what you want; its size in pixels shows.",
+            "Esc cancels; Repeat last area (⌃ ⌥ R) takes the same spot again.",
         ]),
-        GuidePart(title: "Draw on it", symbol: "arrow.up.right", colour: Palette.arrow, picture: "guide-draw", lines: [
-            "The area opens in place with a small toolbar: Arrow (A), Box (B), Text (T).",
-            "Drag to draw an arrow or a box; click to type text, Enter is a new line.",
-            "Pick one of four colours; red is first. Undo takes the last mark away.",
+        GuidePart(title: "Window or whole screen", symbol: "macwindow", colour: Palette.guide, picture: "guide-window", lines: [
+            "Press ⌃ ⌥ W and click a window: it is taken whole.",
+            "Press ⌃ ⌥ F for the whole screen the pointer is on.",
+            "Open picture… in the menu (or drop one on the icon) marks a picture you have.",
         ]),
-        GuidePart(title: "Done", symbol: "checkmark.circle", colour: Palette.done, picture: "guide-done", lines: [
-            "Done (Return or ⌘C) copies the picture, marks included, to the clipboard.",
-            "It also saves a PNG in Pictures, Quick Mark, unless you switch that off in General.",
-            "Cancel (Esc) throws the picture away.",
+        GuidePart(title: "Mark it", symbol: "pencil.tip.crop.circle", colour: Palette.arrow, picture: "guide-mark", lines: [
+            "Tools: Arrow, Rectangle, Line, Pen, Text, Counter, Crop (keys A R L P T N C).",
+            "Each tool has its own colour, three thicknesses and its own options.",
+            "After one mark the tool stays; Esc goes back to Select.",
+        ]),
+        GuidePart(title: "Select, move, crop", symbol: "cursorarrow", colour: Palette.crop, picture: "guide-select", lines: [
+            "Select (Esc or V): click a mark, drag to move, handles resize and turn it.",
+            "Delete removes the mark; a colour in the bar changes it.",
+            "Crop (C), or drag the picture's edges inward; ⌘Z undoes, ⇧⌘Z redoes.",
+        ]),
+        GuidePart(title: "Read text", symbol: "text.viewfinder", colour: Palette.text, picture: "guide-text", lines: [
+            "Press ⌃ ⌥ T and drag over words: they are read on this Mac.",
+            "The words go on the clipboard and show in a small box.",
+            "Translate turns them into English (or Swedish); Esc closes the box.",
+        ]),
+        GuidePart(title: "Copy, send, drag out", symbol: "doc.on.doc", colour: Palette.done, picture: "guide-after", lines: [
+            "Copy (Return) puts the picture on the clipboard; the window stays open.",
+            "Send to iPhone hands it to AMS Hand Over; Save keeps a PNG; drag the picture into Mail or Notes.",
+            "Esc closes the window; the last five pictures are in the menu.",
+        ]),
+        GuidePart(title: "Keys", symbol: "keyboard", colour: Palette.pen, picture: "guide-keys", lines: [
+            "Settings, Keys: five keys that work in every app.",
+            "Click a box and press the new keys; ⌃, ⌥ or ⌘ must be in them.",
+            "A key that another one already uses is refused with a note.",
         ]),
     ]
 
     static let signs: [GuideSign] = [
-        GuideSign(sample: .symbol("arrow.up.right", Palette.arrow), meaning: "Red: the Arrow tool."),
-        GuideSign(sample: .symbol("rectangle", Palette.box), meaning: "Orange: the Box tool."),
-        GuideSign(sample: .symbol("textformat", Palette.text), meaning: "Blue: the Text tool."),
-        GuideSign(sample: .ring(.primary), meaning: "A ring round a colour: the colour used for the next mark."),
-        GuideSign(sample: .symbol("checkmark", Palette.done), meaning: "Green Done: copy the picture and finish."),
-        GuideSign(sample: .symbol("arrow.uturn.backward", Palette.undo), meaning: "Purple Undo: take the last mark away; grey when there is none."),
+        GuideSign(sample: .symbol("arrow.up.right", Palette.arrow), meaning: "A tool's own colour: Arrow red, Rectangle orange, Line black, Pen green, Text blue, Counter pink, Crop indigo. Its marks start in that colour."),
+        GuideSign(sample: .ring(.primary), meaning: "A ring round a colour: the colour used for the next mark (or the selected mark)."),
+        GuideSign(sample: .frame(.blue), meaning: "A dashed blue frame with handles: the selected mark."),
+        GuideSign(sample: .square(.blue), meaning: "Square handle: drag to resize. Round handle: drag an end point, or the size of text and counters."),
+        GuideSign(sample: .dot(Color.green), meaning: "Green round handle above a mark: drag to turn it."),
+        GuideSign(sample: .frame(.white), meaning: "A white frame with darker picture outside: the crop; what is darker will be cut away."),
+        GuideSign(sample: .symbol("1.circle", Palette.counter), meaning: "A numbered (or lettered) circle: a Counter mark; the next one carries the next number."),
+        GuideSign(sample: .symbol("checkmark", Palette.app), meaning: "Green Copy button and the green \u{201C}Copied\u{201D} pill: the picture is on the clipboard."),
+        GuideSign(sample: .symbol("arrow.uturn.backward", Palette.undo), meaning: "Purple Undo and Redo: step back or forward; grey when there is nothing to step to."),
+        GuideSign(sample: .symbol("hand.draw", Palette.app), meaning: "Green box \u{201C}Drag picture\u{201D}: drag the finished picture out of the window."),
         GuideSign(sample: .dot(Palette.general), meaning: "A thin blue edge round the picture: where the area ends (it is not in the picture)."),
-        GuideSign(sample: .symbol("checkmark.circle", Palette.done), meaning: "Green tick in General: the Mac allows the app to see the screen."),
-        GuideSign(sample: .symbol("exclamationmark.triangle", Palette.amber), meaning: "Orange triangle: the Mac does not allow it yet."),
+        GuideSign(sample: .frame(Palette.app), meaning: "Green frame while you choose a window: the window you would take."),
+        GuideSign(sample: .symbol("plus.magnifyingglass", Color.secondary), meaning: "White crosshair lines and the round loupe while you drag: aids you can switch off in General."),
+        GuideSign(sample: .symbol("checkmark.circle", Palette.ok), meaning: "Green tick: allowed, or text copied."),
+        GuideSign(sample: .symbol("exclamationmark.triangle", Palette.amber), meaning: "Orange triangle or note: not allowed yet, or something to fix (for example a key already in use)."),
     ]
 
     /// Newest first. A new version goes at the top.
     static let releases: [Release] = [
+        Release(version: "0.2", date: "5 December 2026", sections: [
+            ("New: tools", [
+                "Rectangle (R): outline by default; options See-through fill and Rounded corners. It replaces the old Box (B).",
+                "Line (L): a straight line; options Dashed and end caps Plain, Dot or Bar.",
+                "Pen (P): freehand, smoothed so a shaky hand gives a clean curve.",
+                "Counter (N): numbered circles 1, 2, 3 in order, or letters A, B, C; you can change the start number. ⌘Z takes a circle away and the next number steps back.",
+                "Text (T) now has a coloured background box, Bold, \u{201C}Size follows picture\u{201D} and a size picker S, M, L.",
+                "Crop (C): drag a frame on the picture, then drag its handles or edges; also in Select you can drag the picture's own edges inward. \u{201C}Reset crop\u{201D} brings it all back.",
+                "Select (Esc or V): click a mark, drag to move it, use the handles to resize and turn it, Delete removes it, arrow keys nudge it, a colour in the bar changes it afterwards.",
+                "After one mark the tool stays; Esc goes back to Select, then lets go of the mark, then closes.",
+                "Each tool remembers its own colour (six colours: red, orange, yellow, green, blue, black); Arrow starts red, Rectangle orange, Text blue. Three thicknesses: thin, medium, thick.",
+                "Redo (⇧⌘Z) and an Undo button in the bar; undo goes back through everything, also moving and cropping.",
+            ]),
+            ("New: capture", [
+                "Four keys that work in every app: Capture area (⌃ ⌥ Q), Capture window (⌃ ⌥ W), Capture full screen (⌃ ⌥ F) and Text capture (⌃ ⌥ T); plus Repeat last area (⌃ ⌥ R). You can change every one in Settings, Keys.",
+                "Window capture: click a window and it is taken whole, without its shadow.",
+                "Text capture: drag over words; they are read on this Mac (no internet), copied, and shown in a small box with Copy and Translate. Translation uses Apple's own translation to English, or to Swedish when the text is already English. Language: English, Swedish, German or Automatic.",
+                "Open picture… in the menu bar, or drop a picture on the menu bar icon, to mark a picture you already have.",
+                "While you drag an area: size in pixels, crosshair lines and a magnifier; each can be switched in Settings.",
+                "The last five pictures are in the menu; click one to open it again.",
+            ]),
+            ("New: after you are done", [
+                "Copy (Return) puts the picture on the clipboard, shows a green \u{201C}Copied\u{201D} tick and plays a soft sound (switch off in Settings). The window stays open until Esc.",
+                "Send to iPhone hands the picture to the app AMS Hand Over on this Mac; if it is not installed you get a plain message.",
+                "Save puts a PNG in Pictures, Quick Mark whenever you press it.",
+                "Drag picture: drag the finished picture out of the window into Mail, Notes or Slack.",
+                "Setting: a thin edge and a soft shadow round the finished picture (off from the start).",
+            ]),
+            ("Changed", [
+                "Saving a PNG with every Done is now OFF from the start; Done is now called Copy and does not close the window. Switch it on in Settings, General.",
+                "The app's colour is now light green: main button, headings and the tick; blue is only used for the Text tool and the edge round the picture.",
+                "The toolbar has three rows: tools, options of the tool, and what to do with the picture.",
+                "Settings has a new page, Keys. How it works has seven parts with a picture each, and Signs in this app lists every mark and colour.",
+                "A picture taken in 0.1 and the old key ⌃ ⌥ Q work as before.",
+            ]),
+            ("Fixed", [
+                "The size label while dragging now shows pixels (what the picture really has), not points.",
+                "A full-screen picture can now be marked over the menu bar.",
+            ]),
+        ]),
         Release(version: "0.1", date: "5 December 2026", sections: [
             ("New", [
                 "First version: mark an area of the screen, draw an arrow, a box or a text on it, and copy the picture.",
@@ -82,20 +149,37 @@ enum GuideData {
 
 // MARK: - Views
 
-private struct PicturePlaceholder: View {
-    let name: String
-    let symbol: String
-    let colour: Color
+private struct GuidePicture: View {
+    let part: GuidePart
     @Environment(\.colorScheme) private var scheme
+    @State private var big = false
+
+    private var image: NSImage? {
+        let file = "\(part.picture)-\(scheme == .dark ? "night" : "day")"
+        return Bundle.main.url(forResource: file, withExtension: "png").flatMap { NSImage(contentsOf: $0) }
+    }
 
     var body: some View {
-        let file = "\(name)-\(scheme == .dark ? "night" : "day")"
-        if let url = Bundle.main.url(forResource: file, withExtension: "png", subdirectory: "Guide"), let img = NSImage(contentsOf: url) {
-            Image(nsImage: img).resizable().scaledToFit().frame(maxHeight: 120).clipShape(RoundedRectangle(cornerRadius: 6))
+        if let img = image {
+            Button { big = true } label: {
+                Image(nsImage: img).resizable().scaledToFit().frame(maxHeight: 150)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.15)))
+            }
+            .buttonStyle(.plain)
+            .help("Click for a bigger picture")
+            .accessibilityIdentifier("guide-picture-\(part.picture)")
+            .sheet(isPresented: $big) {
+                VStack(spacing: 8) {
+                    Image(nsImage: img).resizable().scaledToFit().frame(maxWidth: 900, maxHeight: 640)
+                    Button("Close") { big = false }.keyboardShortcut(.cancelAction).buttonStyle(MainButtonStyle())
+                }
+                .padding(12)
+            }
         } else {
-            RoundedRectangle(cornerRadius: 6).fill(colour.opacity(0.12))
+            RoundedRectangle(cornerRadius: 6).fill(part.colour.opacity(0.12))
                 .frame(height: 70)
-                .overlay(Image(systemName: symbol).font(.title2).foregroundStyle(colour))
+                .overlay(Image(systemName: part.symbol).font(.title2).foregroundStyle(part.colour))
         }
     }
 }
@@ -103,20 +187,24 @@ private struct PicturePlaceholder: View {
 struct GuideView: View {
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 ForEach(GuideData.parts) { part in
                     VStack(alignment: .leading, spacing: 4) {
                         Label(part.title, systemImage: part.symbol).font(.headline).foregroundStyle(part.colour)
-                        PicturePlaceholder(name: part.picture, symbol: part.symbol, colour: part.colour)
-                        ForEach(Array(part.lines.enumerated()), id: \.offset) { _, line in
-                            Text(line).font(.body)
+                        GuidePicture(part: part)
+                        ForEach(Array(part.lines.enumerated()), id: \.offset) { i, line in
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text("\(i + 1)").font(.caption2.bold()).foregroundStyle(.white)
+                                    .frame(width: 16, height: 16).background(Circle().fill(Palette.badge))
+                                Text(line).font(.body)
+                            }
                         }
                     }
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Label("Signs in this app", systemImage: "signpost.right").font(.headline).foregroundStyle(Palette.guide)
                     ForEach(GuideData.signs) { sign in
-                        HStack(spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
                             sample(sign.sample).frame(width: 24)
                             Text(sign.meaning).font(.body)
                         }
@@ -133,6 +221,8 @@ struct GuideView: View {
         case .symbol(let name, let c): Image(systemName: name).foregroundStyle(c)
         case .dot(let c): Circle().fill(c).frame(width: 8, height: 8)
         case .ring(let c): Circle().stroke(c, lineWidth: 2).frame(width: 14, height: 14)
+        case .square(let c): Rectangle().fill(.white).overlay(Rectangle().stroke(c, lineWidth: 1.5)).frame(width: 9, height: 9)
+        case .frame(let c): Rectangle().stroke(c, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2])).frame(width: 16, height: 12)
         }
     }
 }
@@ -143,10 +233,10 @@ struct WhatsNewView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(GuideData.releases) { r in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Version \(r.version)  ·  \(r.date)").font(.headline).foregroundStyle(Palette.news)
+                        Text("Version \(r.version)  \u{00B7}  \(r.date)").font(.headline).foregroundStyle(Palette.news)
                         ForEach(Array(r.sections.enumerated()), id: \.offset) { _, sec in
                             Text(sec.heading).font(.subheadline.bold())
-                            ForEach(sec.items, id: \.self) { Text("•  \($0)").font(.body) }
+                            ForEach(sec.items, id: \.self) { Text("\u{2022}  \($0)").font(.body) }
                         }
                     }
                 }
