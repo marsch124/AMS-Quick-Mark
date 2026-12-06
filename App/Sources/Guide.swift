@@ -6,8 +6,8 @@ import AppKit
 // Pictures go in App/Resources/Guide/ as "<name>-day.png" and "<name>-night.png"; until they exist a placeholder shows.
 
 enum Guide {
-    static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2" }
-    static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2" }
+    static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3" }
+    static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "3" }
 }
 
 struct GuidePart: Identifiable {
@@ -93,6 +93,16 @@ enum GuideData {
 
     /// Newest first. A new version goes at the top.
     static let releases: [Release] = [
+        Release(version: "0.3", date: "6 December 2026", sections: [
+            ("New", [
+                "A welcome window opens every time Quick Mark starts, with a Start page: four steps (press the capture keys, drag a frame, mark it, Copy). Before, the app opened nothing and gave no hint how it works.",
+                "The Start page has a switch \u{201C}Show this window when Quick Mark starts\u{201D} (on).",
+                "While a Quick Mark window is open the app shows in the Dock, so it is never invisible; it goes back to the menu bar only when the window closes.",
+            ]),
+            ("Changed", [
+                "The Start page names the keys you have set, and says what to do when the menu bar symbol is covered by a crowded menu bar or a menu bar hider: the capture keys still work.",
+            ]),
+        ]),
         Release(version: "0.2", date: "5 December 2026", sections: [
             ("New: tools", [
                 "Rectangle (R): outline by default; options See-through fill and Rounded corners. It replaces the old Box (B).",

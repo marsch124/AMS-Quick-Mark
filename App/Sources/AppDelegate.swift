@@ -20,7 +20,7 @@ final class DropButtonView: NSView {
 }
 
 @main
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     static func main() {
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -45,6 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         capture.onCaptured = { [weak self] image, rect in self?.edit(image, rect) }
         capture.onTextCaptured = { [weak self] image, rect in self?.textCapture.show(image: image, near: rect, language: AppSettings.language) }
         let args = CommandLine.arguments
+        if AppSettings.showAtStart, !args.contains("--demo"), !args.contains("--guide") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.openSettings(page: 4) }
+        }
         if let i = args.firstIndex(of: "--demo"), i + 1 < args.count {
             let out = URL(fileURLWithPath: args[i + 1])
             demo = DemoRunner(app: self, folder: out)
@@ -54,6 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             demo = DemoRunner(app: self, folder: out)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.demo?.makeGuidePictures() }
         }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if (notification.object as? NSWindow) === settingsWindow { NSApp.setActivationPolicy(.accessory) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -242,8 +249,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             w.isReleasedWhenClosed = false
             w.contentView = NSHostingView(rootView: SettingsView(close: { [weak self] in self?.settingsWindow?.close() }, page: page))
             w.center()
+            w.delegate = self
             settingsWindow = w
         }
+        NSApp.setActivationPolicy(.regular)   // a Dock icon while the window is open, so the app is never invisible
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }

@@ -9,6 +9,7 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker("", selection: $page) {
+                Label("Start", systemImage: "play.circle").tag(4)
                 Label("General", systemImage: "gearshape").tag(0)
                 Label("Keys", systemImage: "keyboard").tag(1)
                 Label("How it works", systemImage: "questionmark.circle").tag(2)
@@ -20,6 +21,7 @@ struct SettingsView: View {
             Divider()
             Group {
                 switch page {
+                case 4: StartPage()
                 case 0: GeneralPage()
                 case 1: KeysPage()
                 case 2: GuideView()
@@ -39,6 +41,40 @@ struct SettingsView: View {
             .padding(10)
         }
         .frame(width: 600, height: 600)
+    }
+}
+
+private struct StartPage: View {
+    @AppStorage(AppSettings.showAtStartKey) private var showAtStart = true
+    private var areaKey: String { KeyWords.name(AppSettings.combo(.area)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Quick Mark lives in the menu bar at the top right of your screen, as a small viewfinder symbol. It has no window of its own.")
+                .font(.body)
+            VStack(alignment: .leading, spacing: 8) {
+                step("1", "Press \(areaKey) (or click the viewfinder symbol, then \u{201C}Capture area\u{201D}).")
+                step("2", "Drag a frame round what you want in the picture.")
+                step("3", "Mark it: A arrow, R rectangle, T text, N numbers, P pen, L line, C crop.")
+                step("4", "Press Copy, then paste it anywhere with \u{2318}V. Esc closes the window.")
+            }
+            Text("Can you not see the symbol? A crowded menu bar or a menu bar hider can cover it. The hotkey \(areaKey) works anyway.")
+                .font(.callout).foregroundStyle(Palette.amber)
+            Text("First time: the Mac asks once to let Quick Mark see the screen (General page, Screen Recording permission).")
+                .font(.callout).foregroundStyle(.secondary)
+            Spacer()
+            Toggle("Show this window when Quick Mark starts", isOn: $showAtStart).accessibilityIdentifier("set-show-at-start")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func step(_ n: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(n).font(.headline).foregroundStyle(.white).frame(width: 22, height: 22)
+                .background(Circle().fill(Palette.app))
+            Text(text)
+        }
     }
 }
 

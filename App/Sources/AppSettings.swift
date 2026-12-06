@@ -12,11 +12,13 @@ enum AppSettings {
     static let borderKey = "borderShadow"
     static let languageKey = "textLanguage"
     static let lastAreaKey = "lastArea"
+    static let showAtStartKey = "showAtStart"
+    static var showAtStart: Bool { UserDefaults.standard.bool(forKey: showAtStartKey) }
 
     static func register() {
         UserDefaults.standard.register(defaults: [
             saveKey: false, soundKey: true, aidSizeKey: true, aidCrosshairKey: false, aidMagnifierKey: false,
-            borderKey: false, languageKey: TextLanguage.automatic.rawValue,
+            borderKey: false, showAtStartKey: true, languageKey: TextLanguage.automatic.rawValue,
         ])
     }
 
