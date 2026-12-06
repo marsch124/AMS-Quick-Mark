@@ -58,8 +58,14 @@ private struct StartPage: View {
                 step("3", "Mark it: A arrow, R rectangle, T text, N numbers, P pen, L line, C crop.")
                 step("4", "Press Copy, then paste it anywhere with \u{2318}V. Esc closes the window.")
             }
-            Text("Can you not see the symbol? A crowded menu bar or a menu bar hider can cover it. The hotkey \(areaKey) works anyway.")
-                .font(.callout).foregroundStyle(Palette.amber)
+            if AppSettings.iconVisible {
+                Text("Can you not see the symbol? A crowded menu bar or a menu bar hider can cover it. The hotkey \(areaKey) works anyway.")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                Label("The Mac has pushed the symbol out of the menu bar (too many icons, or a menu bar hider). Close another menu bar app, or use \(areaKey).", systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(Palette.amber)
+                    .accessibilityIdentifier("start-icon-hidden")
+            }
             Text("First time: the Mac asks once to let Quick Mark see the screen (General page, Screen Recording permission).")
                 .font(.callout).foregroundStyle(.secondary)
             Spacer()

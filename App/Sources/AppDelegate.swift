@@ -44,6 +44,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         hotKeys = HotKeyCenter { [weak self] in self?.run($0) }
         capture.onCaptured = { [weak self] image, rect in self?.edit(image, rect) }
         capture.onTextCaptured = { [weak self] image, rect in self?.textCapture.show(image: image, near: rect, language: AppSettings.language) }
+        // A covered symbol is not a failure, but he must be told: check where macOS put it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, let w = self.statusItem?.button?.window else { return }
+            let onScreen = NSScreen.screens.contains { $0.frame.intersects(w.frame) } && w.occlusionState.contains(.visible)
+            AppSettings.iconVisible = onScreen
+            if !onScreen, !AppSettings.showAtStart { self.openSettings(page: 4) }
+        }
         let args = CommandLine.arguments
         if AppSettings.showAtStart, !args.contains("--demo"), !args.contains("--guide") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.openSettings(page: 4) }

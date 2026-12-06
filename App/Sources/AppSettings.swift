@@ -12,6 +12,8 @@ enum AppSettings {
     static let borderKey = "borderShadow"
     static let languageKey = "textLanguage"
     static let lastAreaKey = "lastArea"
+    /// Set after launch: false when macOS put the menu bar symbol off screen (a full menu bar or a hider).
+    static var iconVisible = true
     static let showAtStartKey = "showAtStart"
     static var showAtStart: Bool { UserDefaults.standard.bool(forKey: showAtStartKey) }
 
