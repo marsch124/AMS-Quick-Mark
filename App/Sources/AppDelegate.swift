@@ -78,7 +78,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     // MARK: Menu bar
 
     private func installStatusItem() {
+        // A full menu bar pushes a new symbol behind the notch: ask for a place near the right edge (once; a drag by him wins).
+        let placeKey = "NSStatusItem Preferred Position quickMark"
+        if UserDefaults.standard.object(forKey: placeKey) == nil { UserDefaults.standard.set(150.0, forKey: placeKey) }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.autosaveName = "quickMark"
         item.button?.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "AMS Quick Mark")
         if let button = item.button {
             let drop = DropButtonView(frame: button.bounds)

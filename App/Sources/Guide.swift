@@ -7,7 +7,7 @@ import AppKit
 
 enum Guide {
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3" }
-    static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "4" }
+    static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "5" }
 }
 
 struct GuidePart: Identifiable {
@@ -97,6 +97,7 @@ enum GuideData {
             ("New", [
                 "A welcome window opens every time Quick Mark starts, with a Start page: four steps (press the capture keys, drag a frame, mark it, Copy). Before, the app opened nothing and gave no hint how it works.",
                 "The Start page has a switch \u{201C}Show this window when Quick Mark starts\u{201D} (on).",
+                "The menu bar symbol now asks the Mac for a place near the right edge, so a full menu bar no longer pushes it behind the notch. Before, on a full bar it was out of sight.",
                 "Quick Mark now checks where the Mac put its menu bar symbol; if it is pushed out of sight, the Start page opens by itself and says so in orange.",
                 "While a Quick Mark window is open the app shows in the Dock, so it is never invisible; it goes back to the menu bar only when the window closes.",
             ]),
